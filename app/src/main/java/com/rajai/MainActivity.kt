@@ -10,6 +10,8 @@ import android.widget.*
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.speech.tts.TextToSpeech
+import android.speech.RecognizerIntent
+import android.content.Intent
 import java.net.URLEncoder
 import java.util.Locale
 
@@ -19,6 +21,8 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var output: TextView
     private lateinit var webView: WebView
+
+    private val voiceRequestCode = 100
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,26 +76,40 @@ class MainActivity : Activity() {
             text = "RAJ AI SE SEARCH KARE"
 
             setOnClickListener {
-                val question = input.text.toString().trim()
+                searchGoogle(input.text.toString())
+            }
+        }
 
-                if (question.isEmpty()) {
-                    output.text = "Pehle apna sawal likhiye."
-                } else {
-                    try {
-                        val encoded = URLEncoder.encode(
-                            question, "UTF-8"
+        val voiceButton = Button(this).apply {
+            text = "🎤 BOLKAR SAWAL POOCHHE"
+
+            setOnClickListener {
+                try {
+                    val intent = Intent(
+                        RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+                    ).apply {
+                        putExtra(
+                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                         )
-
-                        val url =
-                            "https://www.google.com/search?q=$encoded"
-
-                        output.text = "Aapka sawal: $question"
-                        webView.loadUrl(url)
-                        input.text.clear()
-
-                    } catch (e: Exception) {
-                        output.text = "Search mein dikkat aa gayi."
+                        putExtra(
+                            RecognizerIntent.EXTRA_LANGUAGE,
+                            "hi-IN"
+                        )
+                        putExtra(
+                            RecognizerIntent.EXTRA_PROMPT,
+                            "RAJ AI se apna sawal boliye"
+                        )
                     }
+
+                    startActivityForResult(
+                        intent,
+                        voiceRequestCode
+                    )
+
+                } catch (e: Exception) {
+                    output.text =
+                        "Voice recognition service available nahi hai."
                 }
             }
         }
@@ -119,6 +137,7 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(output)
+
         root.addView(
             input,
             LinearLayout.LayoutParams(
@@ -126,6 +145,8 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
+
+        root.addView(voiceButton)
         root.addView(askButton)
         root.addView(speakButton)
 
@@ -141,20 +162,54 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
+    private fun searchGoogle(questionText: String) {
+        val question = questionText.trim()
+
+        if (question.isEmpty()) {
+            output.text = "Pehle apna sawal boliye ya likhiye."
+            return
+        }
+
+        val encoded = URLEncoder.encode(question, "UTF-8")
+        val url = "https://www.google.com/search?q=$encoded"
+
+        output.text = "Aapka sawal:\n$question"
+        webView.loadUrl(url)
+        input.text.clear()
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == voiceRequestCode &&
+            resultCode == RESULT_OK
+        ) {
+            val results = data?.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS
+            )
+
+            val question = results?.firstOrNull()
+
+            if (!question.isNullOrBlank()) {
+                input.setText(question)
+                searchGoogle(question)
+            }
         }
     }
 
     override fun onDestroy() {
         tts?.stop()
         tts?.shutdown()
+
         if (::webView.isInitialized) {
             webView.destroy()
         }
+
         super.onDestroy()
     }
 }

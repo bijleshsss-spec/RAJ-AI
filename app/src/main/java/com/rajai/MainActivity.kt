@@ -7,17 +7,18 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.speech.tts.TextToSpeech
-import android.content.Intent
-import android.net.Uri
 import java.net.URLEncoder
 import java.util.Locale
 
 class MainActivity : Activity() {
 
     private var tts: TextToSpeech? = null
-    private lateinit var output: TextView
     private lateinit var input: EditText
+    private lateinit var output: TextView
+    private lateinit var webView: WebView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,54 +34,42 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(24, 30, 24, 24)
+            setPadding(12, 15, 12, 12)
             setBackgroundColor(Color.rgb(5, 10, 25))
         }
 
         val title = TextView(this).apply {
             text = "RAJ AI"
-            textSize = 36f
-            setTextColor(Color.CYAN)
+            textSize = 32f
             gravity = Gravity.CENTER
+            setTextColor(Color.CYAN)
         }
 
         val subtitle = TextView(this).apply {
             text = "YOUR PERSONAL SMART ASSISTANT"
             textSize = 13f
+            gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
-            gravity = Gravity.CENTER
-        }
-
-        val welcome = TextView(this).apply {
-            text = "\nNamaste! Main RAJ AI hoon.\nAapka swagat hai."
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
         }
 
         output = TextView(this).apply {
-            text = "\nRAJ AI ONLINE SEARCH READY\n\nApna sawal poochhiye."
-            textSize = 18f
-            setTextColor(Color.GREEN)
-            setPadding(15, 20, 15, 20)
+            text = "Namaste! Main RAJ AI hoon.\nApna sawal poochhiye."
+            textSize = 16f
             gravity = Gravity.CENTER
-        }
-
-        val scroll = ScrollView(this).apply {
-            addView(output)
+            setTextColor(Color.GREEN)
+            setPadding(8, 12, 8, 12)
         }
 
         input = EditText(this).apply {
             hint = "Apna sawal likhen..."
-            textSize = 17f
+            textSize = 16f
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
-            setPadding(15, 12, 15, 12)
+            setPadding(12, 10, 12, 10)
         }
 
         val askButton = Button(this).apply {
-            text = "GOOGLE PAR SEARCH KARE"
+            text = "RAJ AI SE SEARCH KARE"
 
             setOnClickListener {
                 val question = input.text.toString().trim()
@@ -89,24 +78,19 @@ class MainActivity : Activity() {
                     output.text = "Pehle apna sawal likhiye."
                 } else {
                     try {
-                        val searchUrl =
-                            "https://www.google.com/search?q=" +
-                            URLEncoder.encode(question, "UTF-8")
-
-                        output.text =
-                            "Google par aapka sawal search ho raha hai."
-
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse(searchUrl)
+                        val encoded = URLEncoder.encode(
+                            question, "UTF-8"
                         )
 
-                        startActivity(intent)
+                        val url =
+                            "https://www.google.com/search?q=$encoded"
+
+                        output.text = "Aapka sawal: $question"
+                        webView.loadUrl(url)
                         input.text.clear()
 
                     } catch (e: Exception) {
-                        output.text =
-                            "Internet ya browser connection check kijiye."
+                        output.text = "Search mein dikkat aa gayi."
                     }
                 }
             }
@@ -120,17 +104,33 @@ class MainActivity : Activity() {
                     output.text.toString(),
                     TextToSpeech.QUEUE_FLUSH,
                     null,
-                    "raj-ai-speech"
+                    "raj-ai"
                 )
             }
         }
 
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.WHITE)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+        }
+
         root.addView(title)
         root.addView(subtitle)
-        root.addView(welcome)
+        root.addView(output)
+        root.addView(
+            input,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        root.addView(askButton)
+        root.addView(speakButton)
 
         root.addView(
-            scroll,
+            webView,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
@@ -138,22 +138,23 @@ class MainActivity : Activity() {
             )
         )
 
-        root.addView(
-            input,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-
-        root.addView(askButton)
-        root.addView(speakButton)
-
         setContentView(root)
+    }
+
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
+        }
     }
 
     override fun onDestroy() {
         tts?.stop()
         tts?.shutdown()
-        tts = null
+        if (::webView.isInitialized) {
+            webView.destroy()
+        }
         super.onDestroy()
     }
 }

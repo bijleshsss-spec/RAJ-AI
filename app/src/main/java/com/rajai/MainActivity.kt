@@ -5,10 +5,12 @@ import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import android.speech.tts.TextToSpeech
+import android.content.Intent
+import android.net.Uri
+import java.net.URLEncoder
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -25,11 +27,7 @@ class MainActivity : Activity() {
 
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val result = tts?.setLanguage(Locale("hi", "IN"))
-                if (result == TextToSpeech.LANG_MISSING_DATA ||
-                    result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    tts?.setLanguage(Locale.US)
-                }
+                tts?.language = Locale("hi", "IN")
             }
         }
 
@@ -62,7 +60,7 @@ class MainActivity : Activity() {
         }
 
         output = TextView(this).apply {
-            text = "\nRAJ AI READY\n\nApna sawal poochhiye."
+            text = "\nRAJ AI ONLINE SEARCH READY\n\nApna sawal poochhiye."
             textSize = 18f
             setTextColor(Color.GREEN)
             setPadding(15, 20, 15, 20)
@@ -79,12 +77,10 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             setPadding(15, 12, 15, 12)
-            setSingleLine(false)
         }
 
         val askButton = Button(this).apply {
-            text = "POOCHHE"
-            textSize = 17f
+            text = "GOOGLE PAR SEARCH KARE"
 
             setOnClickListener {
                 val question = input.text.toString().trim()
@@ -92,13 +88,26 @@ class MainActivity : Activity() {
                 if (question.isEmpty()) {
                     output.text = "Pehle apna sawal likhiye."
                 } else {
-                    output.text =
-                        "Aapka sawal:\n$question\n\n" +
-                        "RAJ AI ka interface taiyar hai.\n\n" +
-                        "Internet AI service abhi connect nahi hai. " +
-                        "AI jawab ke liye agla connection setup karna hoga."
+                    try {
+                        val searchUrl =
+                            "https://www.google.com/search?q=" +
+                            URLEncoder.encode(question, "UTF-8")
 
-                    input.text.clear()
+                        output.text =
+                            "Google par aapka sawal search ho raha hai."
+
+                        val intent = Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(searchUrl)
+                        )
+
+                        startActivity(intent)
+                        input.text.clear()
+
+                    } catch (e: Exception) {
+                        output.text =
+                            "Internet ya browser connection check kijiye."
+                    }
                 }
             }
         }
@@ -107,9 +116,8 @@ class MainActivity : Activity() {
             text = "JAWAB SUNIYE"
 
             setOnClickListener {
-                val message = output.text.toString()
                 tts?.speak(
-                    message,
+                    output.text.toString(),
                     TextToSpeech.QUEUE_FLUSH,
                     null,
                     "raj-ai-speech"
